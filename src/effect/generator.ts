@@ -15,7 +15,10 @@ import { buildFieldType } from './type.js';
  * Effect domain generator - orchestrates Effect Schema generation
  */
 export class EffectGenerator {
-  constructor(private readonly dmmf: DMMF.Document) {}
+  constructor(
+    private readonly dmmf: DMMF.Document,
+    private readonly importExtension = '.js'
+  ) {}
 
   /**
    * Generate enums.ts file content
@@ -125,7 +128,7 @@ export type ${codecName} = typeof ${codecName}.Type;`;
 
     if (hasEnums) {
       const enumImports = this.dmmf.datamodel.enums.map((e) => toPascalCase(e.name)).join(', ');
-      imports.push(`import { ${enumImports} } from "./enums.js";`);
+      imports.push(`import { ${enumImports} } from "./enums${this.importExtension}";`);
     }
 
     return `${header}

@@ -9,6 +9,7 @@ export interface ContractGenerationOptions {
   readonly schemaPath: string;
   readonly outputPath: string;
   readonly multiDomain?: boolean;
+  readonly extensionlessImports?: boolean;
 }
 
 /** Generate the package's normal output from a Prisma 8 contract artifact. */
@@ -28,6 +29,7 @@ export async function generateFromContract(options: ContractGenerationOptions) {
       provider: { value: 'prisma-effect-kysely', fromEnvVar: null },
       config: {
         multiFileDomains: String(options.multiDomain ?? false),
+        extensionlessImports: String(options.extensionlessImports ?? false),
       },
       binaryTargets: [],
       previewFeatures: [],

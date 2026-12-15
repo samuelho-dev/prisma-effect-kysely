@@ -35,6 +35,11 @@ package (`"type": "module"`), import the public entrypoint as
 `./generated/effect/index.js`; it exports the model codecs, enums, and Kysely
 `DB` and table types.
 
+Pass `--extensionless-imports` to emit relative imports without the `.js`
+extension, for a bundler that reads the generated TypeScript sources without
+NodeNext resolution. Next.js's Turbopack, for example, resolves `./types.js` to
+`types.ts` only when `moduleResolution` is `NodeNext`.
+
 Pass `--multi-domain` to write those four files for each Prisma namespace at
 `<output>/<namespace>/src/generated`. Every domain writes `enums.ts`, and each
 `types.ts` declares every ID brand it references. It does not scaffold libraries
