@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import type { DMMF, GeneratorOptions } from '@prisma/generator-helper';
 import prismaInternals from '@prisma/internals';
+import { Schema } from 'effect';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GeneratorOrchestrator } from '../generator/orchestrator';
 
@@ -49,6 +50,7 @@ describe('generated consumer contract', () => {
 
     const indexPath = join(testOutputPath, 'index.ts');
     expect(existsSync(join(testOutputPath, 'enums.ts'))).toBe(true);
+    expect(existsSync(join(testOutputPath, 'ids.ts'))).toBe(true);
     expect(existsSync(join(testOutputPath, 'types.ts'))).toBe(true);
     expect(existsSync(join(testOutputPath, 'kysely.ts'))).toBe(true);
     expect(existsSync(indexPath)).toBe(true);
@@ -60,6 +62,10 @@ describe('generated consumer contract', () => {
 
     // Static imports cannot target generated files that only exist after this test starts.
     const generated = await import(`${pathToFileURL(indexPath).href}?public-contract`);
+    const ids = await import(pathToFileURL(join(testOutputPath, 'ids.ts')).href);
+    const types = await import(pathToFileURL(join(testOutputPath, 'types.ts')).href);
+    expect(generated.UserId).toBe(ids.UserId);
+    expect(types.UserId).toBe(ids.UserId);
     expect(generated).toHaveProperty('Effect4Contract');
     expect(generated).toHaveProperty('Effect4ContractInsert');
     expect(generated).toHaveProperty('Effect4ContractUpdate');
@@ -74,6 +80,7 @@ describe('generated consumer contract', () => {
       vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
       await generate();
       const firstTypes = readFileSync(join(testOutputPath, 'types.ts'), 'utf8');
+      const firstIds = readFileSync(join(testOutputPath, 'ids.ts'), 'utf8');
       const firstEnums = readFileSync(join(testOutputPath, 'enums.ts'), 'utf8');
 
       await rm(testOutputPath, { recursive: true, force: true });
@@ -81,10 +88,45 @@ describe('generated consumer contract', () => {
       await generate();
 
       expect(readFileSync(join(testOutputPath, 'types.ts'), 'utf8')).toBe(firstTypes);
+      expect(readFileSync(join(testOutputPath, 'ids.ts'), 'utf8')).toBe(firstIds);
       expect(readFileSync(join(testOutputPath, 'enums.ts'), 'utf8')).toBe(firstEnums);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('loads and validates IDs without evaluating row codecs', async () => {
+    const document = structuredClone(dmmf);
+    const todoId = document.datamodel.models
+      .find((model) => model.name === 'Todo')
+      ?.fields.find((field) => field.isId);
+    if (!todoId) throw new Error('Expected Todo ID field');
+    Object.assign(todoId, {
+      documentation:
+        '/// @customType(Schema.Union([AllTypesId, Status, Schema.Int.check(Schema.isGreaterThan(0))]))',
+    });
+
+    const output = join(testOutputPath, 'ids-only');
+    const options = {
+      generator: {
+        output: { value: output },
+        config: { extensionlessImports: 'true' },
+      },
+      dmmf: document,
+    } as GeneratorOptions;
+    await new GeneratorOrchestrator(options).generate(options);
+    await writeFile(join(output, 'types.ts'), 'throw new Error("row codecs were loaded");');
+
+    // The generated module exists only after this test's orchestration step.
+    const ids = await import(pathToFileURL(join(output, 'ids.ts')).href);
+    const uuid = '123e4567-e89b-12d3-a456-426614174000';
+    expect(Schema.decodeUnknownSync(ids.AllTypesId)(uuid)).toBe(uuid);
+    expect(() => Schema.decodeUnknownSync(ids.AllTypesId)('not-a-uuid')).toThrow();
+    expect(Schema.decodeUnknownSync(ids.AnnotationTestId)('not-a-uuid')).toBe('not-a-uuid');
+    expect(Schema.decodeUnknownSync(ids.TodoId)(uuid)).toBe(uuid);
+    expect(Schema.decodeUnknownSync(ids.TodoId)('active')).toBe('active');
+    expect(Schema.decodeUnknownSync(ids.TodoId)(1)).toBe(1);
+    expect(() => Schema.decodeUnknownSync(ids.TodoId)(0)).toThrow();
   });
 
   it('rejects a missing output directory', async () => {
@@ -98,7 +140,7 @@ describe('generated consumer contract', () => {
     );
   });
 
-  it('writes an empty public output for an empty DMMF', async () => {
+  it('writes valid output for empty and composite-only schemas', async () => {
     const emptyDmmf = {
       datamodel: { models: [], enums: [] },
     } as unknown as DMMF.Document;
@@ -106,9 +148,33 @@ describe('generated consumer contract', () => {
     await generate(emptyDmmf);
 
     expect(existsSync(join(testOutputPath, 'enums.ts'))).toBe(true);
+    expect(existsSync(join(testOutputPath, 'ids.ts'))).toBe(true);
     expect(existsSync(join(testOutputPath, 'types.ts'))).toBe(true);
     expect(existsSync(join(testOutputPath, 'kysely.ts'))).toBe(true);
     expect(existsSync(join(testOutputPath, 'index.ts'))).toBe(true);
+    // The empty generated module does not exist until this test runs.
+    const ids = await import(`${pathToFileURL(join(testOutputPath, 'ids.ts')).href}?empty`);
+    expect(Object.keys(ids)).toEqual([]);
+
+    const composite = dmmf.datamodel.models.find((model) => model.name === 'CompositeIdModel');
+    if (!composite) throw new Error('Expected composite ID model');
+    const output = join(testOutputPath, 'composite-only');
+    const options = {
+      generator: { output: { value: output } },
+      dmmf: { datamodel: { models: [composite], enums: [] } },
+    } as unknown as GeneratorOptions;
+    await new GeneratorOrchestrator(options).generate(options);
+    // The generated composite-only module exists only after orchestration.
+    const generated = await import(pathToFileURL(join(output, 'types.ts')).href);
+    const uuid = '123e4567-e89b-12d3-a456-426614174000';
+    const timestamp = new Date('2026-01-01T00:00:00.000Z');
+    expect(
+      Schema.decodeUnknownSync(generated.CompositeIdModel)({
+        userId: uuid,
+        postId: uuid,
+        timestamp,
+      })
+    ).toEqual({ userId: uuid, postId: uuid, timestamp });
   });
 
   it('compiles and runs a mapped Effect 4 and native Kysely consumer', async () => {
@@ -254,7 +320,14 @@ void explicitUndefined;
             allowImportingTsExtensions: true,
             types: ['node'],
           },
-          include: ['./enums.ts', './types.ts', './kysely.ts', './index.ts', './consumer.ts'],
+          include: [
+            './enums.ts',
+            './ids.ts',
+            './types.ts',
+            './kysely.ts',
+            './index.ts',
+            './consumer.ts',
+          ],
         },
         null,
         2

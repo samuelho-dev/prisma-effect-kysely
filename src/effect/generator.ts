@@ -117,9 +117,31 @@ export type ${codecName} = typeof ${codecName}.Type;`;
   }
 
   /**
+   * Generate standalone branded ID schemas.
+   */
+  generateIdsFile(schemas: readonly string[]) {
+    const header = generateFileHeader();
+    if (schemas.length === 0) {
+      return `${header}\n\nexport {};`;
+    }
+
+    const body = schemas.join('\n\n');
+    const enums = this.referencedNames(
+      body,
+      this.dmmf.datamodel.enums.map((e) => toPascalCase(e.name))
+    );
+    const imports = [`import { Schema } from "effect";`];
+    if (enums.length > 0) {
+      imports.push(`import { ${enums.join(', ')} } from "./enums${this.importExtension}";`);
+    }
+
+    return `${header}\n\n${imports.join('\n')}\n\n${body}`;
+  }
+
+  /**
    * Generate types.ts imports and the shared operation-schema toolkit.
    */
-  generateTypesHeader(hasEnums: boolean) {
+  generateTypesHeader(hasEnums: boolean, idNames: readonly string[], body: string) {
     const header = generateFileHeader();
     const imports = [
       `import { Schema } from "effect";`,
@@ -131,14 +153,30 @@ export type ${codecName} = typeof ${codecName}.Type;`;
       imports.push(`import { ${enumImports} } from "./enums${this.importExtension}";`);
     }
 
+    const usedIds = this.referencedNames(body, idNames);
+    if (usedIds.length > 0) {
+      imports.push(`import { ${usedIds.join(', ')} } from "./ids${this.importExtension}";`);
+    }
+
     return `${header}
 
 ${imports.join('\n')}
+
+export * from "./ids${this.importExtension}";
 
 const DatabaseSchema = VariantSchema.make({
   variants: ["select", "insert", "update"],
   defaultVariant: "select",
 });`;
+  }
+
+  private referencedNames(source: string, names: readonly string[]) {
+    const candidates = new Set(names);
+    const referenced = new Set<string>();
+    for (const [name] of source.matchAll(/[A-Za-z_$][\w$]*/g)) {
+      if (candidates.has(name)) referenced.add(name);
+    }
+    return names.filter((name) => referenced.has(name));
   }
 
   /**

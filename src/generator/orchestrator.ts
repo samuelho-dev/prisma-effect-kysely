@@ -1,8 +1,10 @@
-import type { GeneratorOptions } from '@prisma/generator-helper';
+import type { DMMF, GeneratorOptions } from '@prisma/generator-helper';
 import { EffectGenerator } from '../effect/generator.js';
 import { KyselyGenerator } from '../kysely/generator.js';
 import { PrismaGenerator } from '../prisma/generator.js';
+import type { JoinTableInfo } from '../prisma/relation.js';
 import { FileManager } from '../utils/file-manager.js';
+import { toPascalCase } from '../utils/naming.js';
 import {
   type GeneratorConfig,
   importExtension,
@@ -55,11 +57,12 @@ export class GeneratorOrchestrator {
    * Generate schemas in single-output mode (default)
    */
   private async generateSingleOutput() {
-    // Ensure output directory exists
     await this.fileManager.ensureDirectory();
-
-    // Generate all files in parallel for better performance
-    await Promise.all([this.generateEnums(), this.generateTypes(), this.generateIndex()]);
+    await this.generateOutput(
+      this.fileManager,
+      this.prismaGen.getModels(),
+      this.prismaGen.getManyToManyJoinTables()
+    );
   }
 
   /**
@@ -80,132 +83,53 @@ export class GeneratorOrchestrator {
   private async generateForDomain(domain: DomainInfo) {
     const domainOutputPath = `${this.config.output}/${domain.name}/src/generated`;
     const domainFileManager = new FileManager(domainOutputPath);
-
     await domainFileManager.ensureDirectory();
 
-    // Every generated barrel exports enums.ts, including enum-free domains.
-    const enums = this.prismaGen.getEnums();
-    const enumsContent = this.effectGen.generateEnums(enums);
-    await domainFileManager.writeFile('enums.ts', enumsContent);
+    const domainJoinTables = this.prismaGen
+      .getManyToManyJoinTables()
+      .filter((jt) => domain.models.some((m) => m.name === jt.modelA || m.name === jt.modelB));
 
-    // Generate types for this domain's models only
-    const joinTables = this.prismaGen.getManyToManyJoinTables();
-    const hasEnums = enums.length > 0;
-
-    // Filter join tables to only those relevant to this domain
-    const domainJoinTables = joinTables.filter((jt) =>
-      domain.models.some((m) => m.name === jt.modelA || m.name === jt.modelB)
-    );
-
-    const header = this.effectGen.generateTypesHeader(hasEnums);
-
-    // Cross-domain foreign keys reference brands owned by other domains.
-    const allBrandedIdSchemas = this.prismaGen
-      .getModels()
-      .map((model) => {
-        const fields = this.prismaGen.getModelFields(model);
-        return this.effectGen.generateBrandedIdSchema(model, fields);
-      })
-      .filter((schema): schema is string => schema !== null)
-      .join('\n\n');
-
-    // Generate operation codecs for each model.
-    const modelSchemas = domain.models
-      .map((model) => {
-        const fields = this.prismaGen.getModelFields(model);
-        return this.effectGen.generateModelSchema(model, fields);
-      })
-      .join('\n\n');
-
-    // Generate join table schemas for this domain
-    const joinTableSchemas =
-      domainJoinTables.length > 0 ? this.effectGen.generateJoinTableSchemas(domainJoinTables) : '';
-
-    // Assemble content with proper spacing
-    let content = `${header}`;
-    if (allBrandedIdSchemas) {
-      content += `\n\n// ===== Branded ID Schemas =====\n${allBrandedIdSchemas}`;
-    }
-    content += `\n\n// ===== Model Schemas =====\n${modelSchemas}`;
-    if (joinTableSchemas) {
-      content += `\n\n${joinTableSchemas}`;
-    }
-
-    await domainFileManager.writeFile('types.ts', content);
-    await domainFileManager.writeFile(
-      'kysely.ts',
-      this.kyselyGen.generateKyselyFile(domain.models, domainJoinTables)
-    );
-
-    // Generate index file
-    const indexContent = this.kyselyGen.generateIndexFile();
-    await domainFileManager.writeFile('index.ts', indexContent);
+    await this.generateOutput(domainFileManager, domain.models, domainJoinTables);
   }
 
-  /**
-   * Generate enums.ts file
-   */
-  private async generateEnums() {
+  private async generateOutput(
+    fileManager: FileManager,
+    models: readonly DMMF.Model[],
+    joinTables: JoinTableInfo[]
+  ) {
     const enums = this.prismaGen.getEnums();
-    const content = this.effectGen.generateEnums(enums);
-    await this.fileManager.writeFile('enums.ts', content);
-  }
+    // Each domain retains every brand, including those referenced across namespaces.
+    const ids: { name: string; schema: string }[] = [];
+    for (const model of this.prismaGen.getModels()) {
+      const schema = this.effectGen.generateBrandedIdSchema(
+        model,
+        this.prismaGen.getModelFields(model)
+      );
+      if (schema) ids.push({ name: `${toPascalCase(model.name)}Id`, schema });
+    }
 
-  /**
-   * Generate types.ts file
-   */
-  private async generateTypes() {
-    const models = this.prismaGen.getModels();
-    const joinTables = this.prismaGen.getManyToManyJoinTables();
-    const hasEnums = this.prismaGen.getEnums().length > 0;
-
-    // Generate header with imports
-    const header = this.effectGen.generateTypesHeader(hasEnums);
-
-    // Generate branded ID schemas before codecs that reference them.
-    const allBrandedIdSchemas = models
-      .map((model) => {
-        const fields = this.prismaGen.getModelFields(model);
-        return this.effectGen.generateBrandedIdSchema(model, fields);
-      })
-      .filter((schema): schema is string => schema !== null)
-      .join('\n\n');
-
-    // Generate operation codecs for each model.
     const modelSchemas = models
-      .map((model) => {
-        const fields = this.prismaGen.getModelFields(model);
-        return this.effectGen.generateModelSchema(model, fields);
-      })
+      .map((model) =>
+        this.effectGen.generateModelSchema(model, this.prismaGen.getModelFields(model))
+      )
       .join('\n\n');
-
-    // Generate join table schemas
     const joinTableSchemas =
       joinTables.length > 0 ? this.effectGen.generateJoinTableSchemas(joinTables) : '';
-
-    // Assemble content with proper spacing
-    // Order: imports/toolkit → branded IDs → model codecs → join codecs. Tables and DB go to kysely.ts.
-    let content = `${header}`;
-    if (allBrandedIdSchemas) {
-      content += `\n\n// ===== Branded ID Schemas =====\n${allBrandedIdSchemas}`;
-    }
-    content += `\n\n// ===== Model Schemas =====\n${modelSchemas}`;
-    if (joinTableSchemas) {
-      content += `\n\n${joinTableSchemas}`;
-    }
-
-    await this.fileManager.writeFile('types.ts', content);
-    await this.fileManager.writeFile(
-      'kysely.ts',
-      this.kyselyGen.generateKyselyFile(models, joinTables)
+    const body = `// ===== Model Schemas =====\n${modelSchemas}${
+      joinTableSchemas ? `\n\n${joinTableSchemas}` : ''
+    }`;
+    const header = this.effectGen.generateTypesHeader(
+      enums.length > 0,
+      ids.map((id) => id.name),
+      body
     );
-  }
 
-  /**
-   * Generate index.ts file
-   */
-  private async generateIndex() {
-    const content = this.kyselyGen.generateIndexFile();
-    await this.fileManager.writeFile('index.ts', content);
+    await Promise.all([
+      fileManager.writeFile('enums.ts', this.effectGen.generateEnums(enums)),
+      fileManager.writeFile('ids.ts', this.effectGen.generateIdsFile(ids.map((id) => id.schema))),
+      fileManager.writeFile('types.ts', `${header}\n\n${body}`),
+      fileManager.writeFile('kysely.ts', this.kyselyGen.generateKyselyFile(models, joinTables)),
+      fileManager.writeFile('index.ts', this.kyselyGen.generateIndexFile()),
+    ]);
   }
 }
