@@ -25,6 +25,11 @@ const GeneratorConfigSchema = Schema.Struct({
    * Split generated output by Prisma namespace.
    */
   multiFileDomains: BooleanString,
+
+  /**
+   * Emit relative imports without the `.js` extension.
+   */
+  extensionlessImports: BooleanString,
 });
 
 /**
@@ -51,6 +56,7 @@ export function parseGeneratorConfig(options: GeneratorOptions) {
   const rawConfig = {
     output,
     multiFileDomains: getStringValue(config, 'multiFileDomains') ?? 'false',
+    extensionlessImports: getStringValue(config, 'extensionlessImports') ?? 'false',
   };
 
   // Validate with Effect Schema - throws on invalid input
@@ -73,4 +79,12 @@ function getStringValue(config: { [key: string]: string | string[] | undefined }
  */
 export function isMultiDomainEnabled(config: GeneratorConfig) {
   return config.multiFileDomains === 'true';
+}
+
+/**
+ * The extension generated relative imports carry: `.js` for NodeNext and native ESM, none for
+ * bundlers that resolve the TypeScript sources without NodeNext (Next.js Turbopack).
+ */
+export function importExtension(config: GeneratorConfig) {
+  return config.extensionlessImports === 'true' ? '' : '.js';
 }

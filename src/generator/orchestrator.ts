@@ -3,7 +3,12 @@ import { EffectGenerator } from '../effect/generator.js';
 import { KyselyGenerator } from '../kysely/generator.js';
 import { PrismaGenerator } from '../prisma/generator.js';
 import { FileManager } from '../utils/file-manager.js';
-import { type GeneratorConfig, isMultiDomainEnabled, parseGeneratorConfig } from './config.js';
+import {
+  type GeneratorConfig,
+  importExtension,
+  isMultiDomainEnabled,
+  parseGeneratorConfig,
+} from './config.js';
 import { type DomainInfo, detectDomains } from './domain-detector.js';
 
 /**
@@ -26,8 +31,8 @@ export class GeneratorOrchestrator {
 
     this.fileManager = new FileManager(this.config.output);
     this.prismaGen = new PrismaGenerator(options.dmmf);
-    this.effectGen = new EffectGenerator(options.dmmf);
-    this.kyselyGen = new KyselyGenerator();
+    this.effectGen = new EffectGenerator(options.dmmf, importExtension(this.config));
+    this.kyselyGen = new KyselyGenerator(importExtension(this.config));
   }
 
   /**

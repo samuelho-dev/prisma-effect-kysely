@@ -7,6 +7,8 @@ import { generateDBInterface } from './type.js';
  * Kysely domain generator - orchestrates Kysely integration
  */
 export class KyselyGenerator {
+  constructor(private readonly importExtension = '.js') {}
+
   /**
    * Generate DB interface for all models and join tables
    */
@@ -21,7 +23,7 @@ export class KyselyGenerator {
   generateKyselyFile(models: readonly DMMF.Model[], joinTables: JoinTableInfo[] = []) {
     const imports =
       models.length > 0 || joinTables.length > 0
-        ? `import type { ColumnType } from "kysely";\nimport type * as Codecs from "./types.js";\n\n`
+        ? `import type { ColumnType } from "kysely";\nimport type * as Codecs from "./types${this.importExtension}";\n\n`
         : '';
     return `${generateFileHeader()}\n\n${imports}${generateDBInterface(models, joinTables)}`;
   }
@@ -30,6 +32,7 @@ export class KyselyGenerator {
    * Generate index.ts re-export file
    */
   generateIndexFile() {
-    return `export * from "./enums.js";\nexport * from "./types.js";\nexport * from "./kysely.js";`;
+    const extension = this.importExtension;
+    return `export * from "./enums${extension}";\nexport * from "./types${extension}";\nexport * from "./kysely${extension}";`;
   }
 }

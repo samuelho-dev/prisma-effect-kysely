@@ -323,6 +323,28 @@ describe('Prisma 8 contract generation', () => {
     expect(existsSync(join(generated, 'index.ts'))).toBe(true);
   });
 
+  it('emits extensionless relative imports when requested', async () => {
+    await generateFromContract({
+      contractPath,
+      schemaPath,
+      outputPath,
+      extensionlessImports: true,
+    });
+
+    const read = (file: string) => readFile(join(outputPath, file), 'utf8');
+    const [index, types, kysely] = await Promise.all([
+      read('index.ts'),
+      read('types.ts'),
+      read('kysely.ts'),
+    ]);
+    for (const source of [index, types, kysely]) {
+      expect(source).not.toMatch(/from "\.[^"]*\.js"/);
+    }
+    expect(index).toContain('export * from "./kysely";');
+    expect(types).toContain('from "./enums";');
+    expect(kysely).toContain('import type * as Codecs from "./types";');
+  });
+
   it('compiles a NodeNext index consumer and imports stable Effect codecs', async () => {
     await generateFromContract({ contractPath, schemaPath, outputPath });
 
