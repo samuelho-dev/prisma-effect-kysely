@@ -211,6 +211,7 @@ describe('Multi-Domain Generation', () => {
 
       // Should generate files in single output directory
       expect(fs.existsSync(path.join(testOutputDir, 'types.ts'))).toBe(true);
+      expect(fs.existsSync(path.join(testOutputDir, 'ids.ts'))).toBe(true);
       expect(fs.existsSync(path.join(testOutputDir, 'enums.ts'))).toBe(true);
       expect(fs.existsSync(path.join(testOutputDir, 'index.ts'))).toBe(true);
 
@@ -280,7 +281,9 @@ describe('Multi-Domain Generation', () => {
       expect(fs.existsSync(path.join(testOutputDir, 'user/src/generated'))).toBe(true);
       expect(fs.existsSync(path.join(testOutputDir, 'product/src/generated'))).toBe(true);
 
-      // Should generate types.ts in each domain
+      // Each domain gets standalone IDs and its model codecs.
+      expect(fs.existsSync(path.join(testOutputDir, 'user/src/generated/ids.ts'))).toBe(true);
+      expect(fs.existsSync(path.join(testOutputDir, 'product/src/generated/ids.ts'))).toBe(true);
       expect(fs.existsSync(path.join(testOutputDir, 'user/src/generated/types.ts'))).toBe(true);
       expect(fs.existsSync(path.join(testOutputDir, 'product/src/generated/types.ts'))).toBe(true);
 
@@ -353,9 +356,12 @@ describe('Multi-Domain Generation', () => {
       fs.writeFileSync(
         consumerPath,
         `import type { Post, UserId } from "./content/src/generated/index.ts";
+import type { UserId as IdentityUserId } from "./identity/src/generated/ids.ts";
 
 type Assert<T extends true> = T;
 type PostOwnerUsesGlobalBrand = Assert<Post["ownerId"] extends UserId ? true : false>;
+type UserBrandCrossesNamespaces = Assert<UserId extends IdentityUserId ? true : false>;
+type IdentityBrandCrossesNamespaces = Assert<IdentityUserId extends UserId ? true : false>;
 `
       );
       fs.writeFileSync(
@@ -376,6 +382,11 @@ type PostOwnerUsesGlobalBrand = Assert<Post["ownerId"] extends UserId ? true : f
       );
 
       expect(fs.existsSync(path.join(testOutputDir, 'content/src/generated/enums.ts'))).toBe(true);
+      const identityTypes = fs.readFileSync(
+        path.join(testOutputDir, 'identity/src/generated/types.ts'),
+        'utf8'
+      );
+      expect(identityTypes).not.toContain('PostId');
       execFileSync('./node_modules/.bin/tsc', ['--noEmit', '-p', tsconfigPath], {
         cwd: process.cwd(),
         encoding: 'utf8',

@@ -24,26 +24,28 @@ bunx prisma-effect-kysely contract \
 
 The schema path preserves `/// @customType(...)` expressions because Prisma 8 does not include documentation comments in `contract.json`.
 
-The output directory contains `enums.ts`, `types.ts`, `kysely.ts`, and `index.ts`.
-`types.ts` holds the branded IDs and codecs and does not import Kysely, so code
-that needs only IDs or codecs (a browser bundle, a UI library) can import it
-without loading Kysely's declarations. `kysely.ts` holds the table interfaces and
-`DB`. Generated relative imports and re-exports use `.js` specifiers so
-TypeScript can resolve the sources with `module` and `moduleResolution` set to
-`NodeNext`, and Node can load the compiled ESM without a bundler. In an ESM
-package (`"type": "module"`), import the public entrypoint as
-`./generated/effect/index.js`; it exports the model codecs, enums, and Kysely
-`DB` and table types.
+The output directory contains `enums.ts`, `ids.ts`, `types.ts`, `kysely.ts`,
+and `index.ts`. Import `./generated/effect/ids.js` for branded IDs without
+loading model codecs. `types.ts` holds the model codecs and still re-exports
+the same IDs for existing consumers; importing it also evaluates the codecs.
+Neither file imports Kysely. `kysely.ts` holds the table interfaces and `DB`.
+
+Generated relative imports and re-exports use `.js` specifiers so TypeScript
+can resolve the sources with `module` and `moduleResolution` set to `NodeNext`,
+and Node can load the compiled ESM without a bundler. In an ESM package
+(`"type": "module"`), import the public entrypoint as
+`./generated/effect/index.js`; it exports the IDs, model codecs, enums, and
+Kysely `DB` and table types.
 
 Pass `--extensionless-imports` to emit relative imports without the `.js`
 extension, for a bundler that reads the generated TypeScript sources without
 NodeNext resolution. Next.js's Turbopack, for example, resolves `./types.js` to
 `types.ts` only when `moduleResolution` is `NodeNext`.
 
-Pass `--multi-domain` to write those four files for each Prisma namespace at
-`<output>/<namespace>/src/generated`. Every domain writes `enums.ts`, and each
-`types.ts` declares every ID brand it references. It does not scaffold libraries
-or projects.
+Pass `--multi-domain` to write those five files for each Prisma namespace at
+`<output>/<namespace>/src/generated`. Every domain writes `enums.ts` and an
+`ids.ts` containing all generated ID brands, including brands referenced from
+other namespaces. It does not scaffold libraries or projects.
 
 Each Prisma enum emits a native TypeScript enum for named application values and
 a PascalCase Effect codec. If both names would collide, the TypeScript enum gets
@@ -54,17 +56,25 @@ an `Enum` suffix, such as `StatusEnum.ACTIVE`, while `Status` remains the codec.
 Each model has select, insert, and update codecs backed by one private `VariantSchema` field definition. Codec `Type` values use Prisma's semantic field names with driver-native leaves; codec `Encoded` values use physical database keys with those same leaves. Kysely table interfaces emit the physical keys explicitly while indexing the semantic `Type` leaves so ID and custom brands survive.
 
 ```typescript
+// ids.ts
+import { Schema } from 'effect';
+
+export const UserId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand('UserId'));
+export type UserId = typeof UserId.Type;
+```
+
+```typescript
 // types.ts
 import { Schema } from 'effect';
 import { VariantSchema } from 'effect/schema';
+import { UserId } from './ids.js';
+
+export * from './ids.js';
 
 const DatabaseSchema = VariantSchema.make({
   variants: ['select', 'insert', 'update'],
   defaultVariant: 'select',
 });
-
-export const UserId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand('UserId'));
-export type UserId = typeof UserId.Type;
 
 const UserFields = DatabaseSchema.Struct({
   id: DatabaseSchema.Field({

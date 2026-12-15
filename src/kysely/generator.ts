@@ -18,7 +18,7 @@ export class KyselyGenerator {
 
   /**
    * Generate kysely.ts: the native table interfaces and the DB map. They live apart from
-   * types.ts so code that only needs IDs and codecs never loads Kysely's declarations.
+   * types.ts so code that only needs codecs never loads Kysely's declarations.
    */
   generateKyselyFile(models: readonly DMMF.Model[], joinTables: JoinTableInfo[] = []) {
     const imports =
@@ -33,6 +33,6 @@ export class KyselyGenerator {
    */
   generateIndexFile() {
     const extension = this.importExtension;
-    return `export * from "./enums${extension}";\nexport * from "./types${extension}";\nexport * from "./kysely${extension}";`;
+    return `export * from "./enums${extension}";\nexport * from "./ids${extension}";\nexport * from "./types${extension}";\nexport * from "./kysely${extension}";`;
   }
 }

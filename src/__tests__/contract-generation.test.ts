@@ -318,6 +318,7 @@ describe('Prisma 8 contract generation', () => {
 
     const generated = join(outputPath, 'public/src/generated');
     expect(existsSync(join(generated, 'enums.ts'))).toBe(true);
+    expect(existsSync(join(generated, 'ids.ts'))).toBe(true);
     expect(existsSync(join(generated, 'types.ts'))).toBe(true);
     expect(existsSync(join(generated, 'kysely.ts'))).toBe(true);
     expect(existsSync(join(generated, 'index.ts'))).toBe(true);
@@ -332,15 +333,18 @@ describe('Prisma 8 contract generation', () => {
     });
 
     const read = (file: string) => readFile(join(outputPath, file), 'utf8');
-    const [index, types, kysely] = await Promise.all([
+    const [index, ids, types, kysely] = await Promise.all([
       read('index.ts'),
+      read('ids.ts'),
       read('types.ts'),
       read('kysely.ts'),
     ]);
-    for (const source of [index, types, kysely]) {
+    for (const source of [index, ids, types, kysely]) {
       expect(source).not.toMatch(/from "\.[^"]*\.js"/);
     }
+    expect(index).toContain('export * from "./ids";');
     expect(index).toContain('export * from "./kysely";');
+    expect(types).toContain('from "./ids";');
     expect(types).toContain('from "./enums";');
     expect(kysely).toContain('import type * as Codecs from "./types";');
   });
@@ -349,6 +353,7 @@ describe('Prisma 8 contract generation', () => {
     await generateFromContract({ contractPath, schemaPath, outputPath });
 
     expect(existsSync(join(outputPath, 'enums.ts'))).toBe(true);
+    expect(existsSync(join(outputPath, 'ids.ts'))).toBe(true);
     expect(existsSync(join(outputPath, 'types.ts'))).toBe(true);
     expect(existsSync(join(outputPath, 'kysely.ts'))).toBe(true);
     expect(existsSync(join(outputPath, 'index.ts'))).toBe(true);
@@ -357,9 +362,12 @@ describe('Prisma 8 contract generation', () => {
       join(outputPath, 'consumer.ts'),
       `import { Schema } from "effect";
 import type { Selectable } from "kysely";
-import { ROLE, ROLEEnum, User } from "./index.js";
+import { ROLE, ROLEEnum, User, UserId } from "./index.js";
+import { UserId as directUserId } from "./ids.js";
+import { UserId as legacyUserId } from "./types.js";
 import type { DB, UserTable } from "./index.js";
 
+export const sameUserId = UserId === directUserId && UserId === legacyUserId;
 export const role = Schema.decodeUnknownSync(ROLE)(ROLEEnum.USER);
 export function decodeUser(row: Selectable<DB["user"]>): User {
   const tableRow: Selectable<UserTable> = row;
@@ -379,7 +387,14 @@ export function decodeUser(row: Selectable<DB["user"]>): User {
           outDir: join(outputPath, 'dist'),
           types: ['node'],
         },
-        include: ['./index.ts', './types.ts', './kysely.ts', './enums.ts', './consumer.ts'],
+        include: [
+          './index.ts',
+          './ids.ts',
+          './types.ts',
+          './kysely.ts',
+          './enums.ts',
+          './consumer.ts',
+        ],
       })
     );
     try {
@@ -402,7 +417,8 @@ export function decodeUser(row: Selectable<DB["user"]>): User {
         '--eval',
         `import { strictEqual } from "node:assert";
 // Exercise native Node loading of the freshly generated and compiled entrypoint.
-const { role, decodeUser } = await import(${JSON.stringify(pathToFileURL(join(outputPath, 'dist/consumer.js')).href)});
+const { role, decodeUser, sameUserId } = await import(${JSON.stringify(pathToFileURL(join(outputPath, 'dist/consumer.js')).href)});
+strictEqual(sameUserId, true);
 strictEqual(role, "USER");
 const createdAt = new Date("2026-09-22T00:00:00.000Z");
 const user = decodeUser({
