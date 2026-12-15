@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.1.0
+
+### Minor Changes
+
+- f60b625: Add `--extensionless-imports` to emit relative imports without the `.js` extension, for bundlers that read the generated TypeScript sources without NodeNext resolution (Next.js Turbopack with `moduleResolution: "bundler"`).
+
 ## 10.0.0
 
 ### Major Changes
