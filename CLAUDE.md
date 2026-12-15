@@ -58,17 +58,18 @@ instead of widening them.
 
 ## Generated output
 
-Three files per output directory:
+Four files per output directory:
 
 - `enums.ts` — named TypeScript enum members and their `Schema.Enum` codecs
-- `types.ts` — branded IDs, operation codecs, named table interfaces, and `DB`
+- `types.ts` — branded IDs and operation codecs; no Kysely import
+- `kysely.ts` — named table interfaces and `DB`, typed from `types.ts` through `import type * as Codecs`
 - `index.ts` — re-exports
 
-In multi-domain mode, every namespace writes all three files beneath
+In multi-domain mode, every namespace writes all four files beneath
 `<output>/<namespace>/src/generated`, including `enums.ts`. Each domain's
 `types.ts` declares every ID brand referenced by its emitted fields.
 
-Generation order is fixed: imports/toolkit, branded IDs, model codecs, table interfaces, then `DB`.
+Generation order is fixed: `types.ts` has imports/toolkit, branded IDs, then model codecs; `kysely.ts` has table interfaces, then `DB`.
 
 For each model, a private `<Model>Fields = DatabaseSchema.Struct(...)` is extracted into:
 

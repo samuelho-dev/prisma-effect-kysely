@@ -4,7 +4,7 @@ Prisma 8 PostgreSQL contract generator for stable Effect 4 database codecs and n
 
 ## Install
 
-Generated files import both required peers directly: `effect@^4.0.3` and `kysely@^0.29.6`.
+Generated files import both required peers directly: `effect@^4.0.3` and `kysely@^0.29.6`. Only `kysely.ts` imports Kysely.
 
 ```bash
 bun add prisma-effect-kysely effect@^4.0.3 kysely@^0.29.6
@@ -24,14 +24,18 @@ bunx prisma-effect-kysely contract \
 
 The schema path preserves `/// @customType(...)` expressions because Prisma 8 does not include documentation comments in `contract.json`.
 
-The output directory contains `enums.ts`, `types.ts`, and `index.ts`. Generated
-relative imports and re-exports use `.js` specifiers so TypeScript can resolve
-the sources with `module` and `moduleResolution` set to `NodeNext`, and Node can
-load the compiled ESM without a bundler. In an ESM package (`"type": "module"`),
-import the public entrypoint as `./generated/effect/index.js`; it exports the
-model codecs, enums, and Kysely `DB` and table types.
+The output directory contains `enums.ts`, `types.ts`, `kysely.ts`, and `index.ts`.
+`types.ts` holds the branded IDs and codecs and does not import Kysely, so code
+that needs only IDs or codecs (a browser bundle, a UI library) can import it
+without loading Kysely's declarations. `kysely.ts` holds the table interfaces and
+`DB`. Generated relative imports and re-exports use `.js` specifiers so
+TypeScript can resolve the sources with `module` and `moduleResolution` set to
+`NodeNext`, and Node can load the compiled ESM without a bundler. In an ESM
+package (`"type": "module"`), import the public entrypoint as
+`./generated/effect/index.js`; it exports the model codecs, enums, and Kysely
+`DB` and table types.
 
-Pass `--multi-domain` to write those three files for each Prisma namespace at
+Pass `--multi-domain` to write those four files for each Prisma namespace at
 `<output>/<namespace>/src/generated`. Every domain writes `enums.ts`, and each
 `types.ts` declares every ID brand it references. It does not scaffold libraries
 or projects.
@@ -45,9 +49,9 @@ an `Enum` suffix, such as `StatusEnum.ACTIVE`, while `Status` remains the codec.
 Each model has select, insert, and update codecs backed by one private `VariantSchema` field definition. Codec `Type` values use Prisma's semantic field names with driver-native leaves; codec `Encoded` values use physical database keys with those same leaves. Kysely table interfaces emit the physical keys explicitly while indexing the semantic `Type` leaves so ID and custom brands survive.
 
 ```typescript
+// types.ts
 import { Schema } from 'effect';
 import { VariantSchema } from 'effect/schema';
-import type { ColumnType } from 'kysely';
 
 const DatabaseSchema = VariantSchema.make({
   variants: ['select', 'insert', 'update'],
@@ -75,13 +79,19 @@ export const UserInsert = DatabaseSchema.extract(UserFields, 'insert');
 export type UserInsert = typeof UserInsert.Type;
 export const UserUpdate = DatabaseSchema.extract(UserFields, 'update');
 export type UserUpdate = typeof UserUpdate.Type;
+```
+
+```typescript
+// kysely.ts
+import type { ColumnType } from 'kysely';
+import type * as Codecs from './types.js';
 
 export interface UserTable {
-  id: ColumnType<(typeof User.Type)['id'], (typeof UserInsert.Type)['id'], never>;
+  id: ColumnType<(typeof Codecs.User.Type)['id'], (typeof Codecs.UserInsert.Type)['id'], never>;
   email: ColumnType<
-    (typeof User.Type)['email'],
-    (typeof UserInsert.Type)['email'],
-    Exclude<(typeof UserUpdate.Type)['email'], undefined>
+    (typeof Codecs.User.Type)['email'],
+    (typeof Codecs.UserInsert.Type)['email'],
+    Exclude<(typeof Codecs.UserUpdate.Type)['email'], undefined>
   >;
 }
 
