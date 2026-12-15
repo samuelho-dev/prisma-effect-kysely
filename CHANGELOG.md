@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.2.0
+
+### Minor Changes
+
+- 4f9ab48: Generate a standalone `ids.ts` entrypoint for branded IDs without loading model codecs. Existing ID imports from `types.ts` and the package's generated index remain supported.
+
 ## 10.1.0
 
 ### Minor Changes
