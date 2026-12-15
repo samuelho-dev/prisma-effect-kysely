@@ -78,13 +78,12 @@ describe('implicit many-to-many generated contract', () => {
       `import { Kysely, type Insertable, type Selectable, type Updateable } from "kysely";
 // @ts-expect-error implicit many-to-many tables expose no update codec.
 import type { ProductToProductTagUpdate } from "./types.ts";
+import type { DB, ProductToProductTagTable } from "./kysely.ts";
 import type {
-  DB,
   ProductId,
   ProductTagId,
   ProductToProductTag,
   ProductToProductTagInsert,
-  ProductToProductTagTable,
 } from "./types.ts";
 
 type Assert<T extends true> = T;
@@ -145,7 +144,7 @@ db.updateTable("_ProductToProductTag").set(emptyUpdate).returningAll();
             noEmit: true,
             allowImportingTsExtensions: true,
           },
-          include: ['types.ts', 'join-consumer.ts'],
+          include: ['types.ts', 'kysely.ts', 'join-consumer.ts'],
         },
         null,
         2
@@ -195,11 +194,11 @@ db.updateTable("_ProductToProductTag").set(emptyUpdate).returningAll();
     await rm(outputDir, { recursive: true, force: true });
     await new GeneratorOrchestrator(options).generate(options);
 
-    const typesPath = join(outputDir, 'types.ts');
-    const generated = await readFile(typesPath, 'utf8');
+    const generated = await readFile(join(outputDir, 'types.ts'), 'utf8');
     expect(generated).toContain('export const ProductTags =');
     expect(generated).toContain('export const ProductTagsJoin =');
-    expect(generated).toContain('"_ProductTags": ProductTagsJoinTable;');
+    const tables = await readFile(join(outputDir, 'kysely.ts'), 'utf8');
+    expect(tables).toContain('"_ProductTags": ProductTagsJoinTable;');
 
     const tsconfigPath = join(outputDir, 'tsconfig.json');
     await writeFile(
@@ -211,7 +210,7 @@ db.updateTable("_ProductToProductTag").set(emptyUpdate).returningAll();
             noEmit: true,
             allowImportingTsExtensions: true,
           },
-          include: ['types.ts'],
+          include: ['types.ts', 'kysely.ts'],
         },
         null,
         2

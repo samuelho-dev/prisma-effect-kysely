@@ -50,7 +50,13 @@ describe('generated consumer contract', () => {
     const indexPath = join(testOutputPath, 'index.ts');
     expect(existsSync(join(testOutputPath, 'enums.ts'))).toBe(true);
     expect(existsSync(join(testOutputPath, 'types.ts'))).toBe(true);
+    expect(existsSync(join(testOutputPath, 'kysely.ts'))).toBe(true);
     expect(existsSync(indexPath)).toBe(true);
+    // IDs and codecs stay importable without loading Kysely's declarations.
+    expect(readFileSync(join(testOutputPath, 'types.ts'), 'utf8')).not.toContain('from "kysely"');
+    expect(readFileSync(join(testOutputPath, 'kysely.ts'), 'utf8')).toContain(
+      'export interface DB {'
+    );
 
     // Static imports cannot target generated files that only exist after this test starts.
     const generated = await import(`${pathToFileURL(indexPath).href}?public-contract`);
@@ -101,6 +107,7 @@ describe('generated consumer contract', () => {
 
     expect(existsSync(join(testOutputPath, 'enums.ts'))).toBe(true);
     expect(existsSync(join(testOutputPath, 'types.ts'))).toBe(true);
+    expect(existsSync(join(testOutputPath, 'kysely.ts'))).toBe(true);
     expect(existsSync(join(testOutputPath, 'index.ts'))).toBe(true);
   });
 
@@ -247,7 +254,7 @@ void explicitUndefined;
             allowImportingTsExtensions: true,
             types: ['node'],
           },
-          include: ['./enums.ts', './types.ts', './index.ts', './consumer.ts'],
+          include: ['./enums.ts', './types.ts', './kysely.ts', './index.ts', './consumer.ts'],
         },
         null,
         2

@@ -116,9 +116,6 @@ export class GeneratorOrchestrator {
     const joinTableSchemas =
       domainJoinTables.length > 0 ? this.effectGen.generateJoinTableSchemas(domainJoinTables) : '';
 
-    // Generate native Kysely table interfaces and the DB map.
-    const dbInterface = this.kyselyGen.generateDBInterface(domain.models, domainJoinTables);
-
     // Assemble content with proper spacing
     let content = `${header}`;
     if (allBrandedIdSchemas) {
@@ -128,9 +125,12 @@ export class GeneratorOrchestrator {
     if (joinTableSchemas) {
       content += `\n\n${joinTableSchemas}`;
     }
-    content += `\n\n${dbInterface}`;
 
     await domainFileManager.writeFile('types.ts', content);
+    await domainFileManager.writeFile(
+      'kysely.ts',
+      this.kyselyGen.generateKyselyFile(domain.models, domainJoinTables)
+    );
 
     // Generate index file
     const indexContent = this.kyselyGen.generateIndexFile();
@@ -178,11 +178,8 @@ export class GeneratorOrchestrator {
     const joinTableSchemas =
       joinTables.length > 0 ? this.effectGen.generateJoinTableSchemas(joinTables) : '';
 
-    // Generate native Kysely table interfaces and the DB map.
-    const dbInterface = this.kyselyGen.generateDBInterface(models, joinTables);
-
     // Assemble content with proper spacing
-    // Order: imports/toolkit → branded IDs → model codecs → join codecs → tables → DB.
+    // Order: imports/toolkit → branded IDs → model codecs → join codecs. Tables and DB go to kysely.ts.
     let content = `${header}`;
     if (allBrandedIdSchemas) {
       content += `\n\n// ===== Branded ID Schemas =====\n${allBrandedIdSchemas}`;
@@ -191,9 +188,12 @@ export class GeneratorOrchestrator {
     if (joinTableSchemas) {
       content += `\n\n${joinTableSchemas}`;
     }
-    content += `\n\n${dbInterface}`;
 
     await this.fileManager.writeFile('types.ts', content);
+    await this.fileManager.writeFile(
+      'kysely.ts',
+      this.kyselyGen.generateKyselyFile(models, joinTables)
+    );
   }
 
   /**

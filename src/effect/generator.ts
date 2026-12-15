@@ -121,7 +121,6 @@ export type ${codecName} = typeof ${codecName}.Type;`;
     const imports = [
       `import { Schema } from "effect";`,
       `import { VariantSchema } from "effect/schema";`,
-      `import type { ColumnType } from "kysely";`,
     ];
 
     if (hasEnums) {

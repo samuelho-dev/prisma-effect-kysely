@@ -92,14 +92,14 @@ import {
   PostgresQueryCompiler,
 } from "kysely";
 import type { ColumnType } from "kysely";
-import {
-  AccountId,
-  type AccountTable,
-  type AuditUserTable,
-  type DB,
-  type ProjectLabelsTable,
-  type PublicUserTable,
-} from "./types.ts";
+import type {
+  AccountTable,
+  AuditUserTable,
+  DB,
+  ProjectLabelsTable,
+  PublicUserTable,
+} from "./kysely.ts";
+import { AccountId } from "./types.ts";
 
 type Assert<T extends true> = T;
 type AccountTableIsMapped = Assert<DB["account_records"] extends AccountTable ? true : false>;
@@ -162,7 +162,7 @@ console.log(JSON.stringify(sql));
             allowImportingTsExtensions: true,
             types: ['node'],
           },
-          include: ['./types.ts', './sql-contract.ts'],
+          include: ['./types.ts', './kysely.ts', './sql-contract.ts'],
         })
       ),
     ]);

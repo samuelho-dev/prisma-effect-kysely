@@ -99,19 +99,21 @@ Schema.decodeUnknownOption(schema)(input); // returns Option
 
 ## Generated database contract
 
-Generated `types.ts` owns the operation schema and Kysely contract:
+Generated `types.ts` owns the operation schema; `kysely.ts` owns the Kysely contract and reads the codecs through `import type * as Codecs from './types.js'`:
 
 ```ts
+// types.ts
 const DatabaseSchema = VariantSchema.make({
   variants: ['select', 'insert', 'update'],
   defaultVariant: 'select',
 });
 
+// kysely.ts
 export interface UserTable {
   created_at: ColumnType<
-    (typeof User.Type)['createdAt'],
-    (typeof UserInsert.Type)['createdAt'],
-    Exclude<(typeof UserUpdate.Type)['createdAt'], undefined>
+    (typeof Codecs.User.Type)['createdAt'],
+    (typeof Codecs.UserInsert.Type)['createdAt'],
+    Exclude<(typeof Codecs.UserUpdate.Type)['createdAt'], undefined>
   >;
 }
 ```

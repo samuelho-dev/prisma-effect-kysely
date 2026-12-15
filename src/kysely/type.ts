@@ -17,12 +17,12 @@ function generateModelTableInterface(model: DMMF.Model) {
       const fieldName = JSON.stringify(field.name);
       const operation = getFieldOperationConfig(model, field);
       const updateType = operation.update
-        ? `Exclude<typeof ${modelName}Update.Type[${fieldName}], undefined>`
+        ? `Exclude<typeof Codecs.${modelName}Update.Type[${fieldName}], undefined>`
         : 'never';
 
       return `  ${columnName}: ColumnType<
-    typeof ${modelName}.Type[${fieldName}],
-    typeof ${modelName}Insert.Type[${fieldName}],
+    typeof Codecs.${modelName}.Type[${fieldName}],
+    typeof Codecs.${modelName}Insert.Type[${fieldName}],
     ${updateType}
   >;`;
     })
@@ -43,8 +43,8 @@ function generateJoinTableInterface(joinTable: JoinTableInfo) {
   )
     .map(
       ([columnName, fieldName]) => `  ${JSON.stringify(columnName)}: ColumnType<
-    typeof ${name}.Type[${JSON.stringify(fieldName)}],
-    typeof ${name}Insert.Type[${JSON.stringify(fieldName)}],
+    typeof Codecs.${name}.Type[${JSON.stringify(fieldName)}],
+    typeof Codecs.${name}Insert.Type[${JSON.stringify(fieldName)}],
     never
   >;`
     )

@@ -319,6 +319,7 @@ describe('Prisma 8 contract generation', () => {
     const generated = join(outputPath, 'public/src/generated');
     expect(existsSync(join(generated, 'enums.ts'))).toBe(true);
     expect(existsSync(join(generated, 'types.ts'))).toBe(true);
+    expect(existsSync(join(generated, 'kysely.ts'))).toBe(true);
     expect(existsSync(join(generated, 'index.ts'))).toBe(true);
   });
 
@@ -327,6 +328,7 @@ describe('Prisma 8 contract generation', () => {
 
     expect(existsSync(join(outputPath, 'enums.ts'))).toBe(true);
     expect(existsSync(join(outputPath, 'types.ts'))).toBe(true);
+    expect(existsSync(join(outputPath, 'kysely.ts'))).toBe(true);
     expect(existsSync(join(outputPath, 'index.ts'))).toBe(true);
 
     await writeFile(
@@ -355,15 +357,13 @@ export function decodeUser(row: Selectable<DB["user"]>): User {
           outDir: join(outputPath, 'dist'),
           types: ['node'],
         },
-        include: ['./index.ts', './types.ts', './enums.ts', './consumer.ts'],
+        include: ['./index.ts', './types.ts', './kysely.ts', './enums.ts', './consumer.ts'],
       })
     );
     try {
-      await execFileAsync(
-        './node_modules/@typescript/native/bin/tsc',
-        ['-p', tsconfigPath],
-        { cwd: process.cwd() }
-      );
+      await execFileAsync('./node_modules/@typescript/native/bin/tsc', ['-p', tsconfigPath], {
+        cwd: process.cwd(),
+      });
     } catch (error) {
       if (error && typeof error === 'object') {
         const stdout = 'stdout' in error ? String(error.stdout) : '';

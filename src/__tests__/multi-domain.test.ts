@@ -220,11 +220,12 @@ describe('Multi-Domain Generation', () => {
 
       // Verify both models expose their operation codecs and native tables.
       const typesContent = fs.readFileSync(path.join(testOutputDir, 'types.ts'), 'utf-8');
+      const kyselyContent = fs.readFileSync(path.join(testOutputDir, 'kysely.ts'), 'utf-8');
       for (const model of ['User', 'Product']) {
         expect(typesContent).toContain(`export const ${model} =`);
         expect(typesContent).toContain(`export const ${model}Insert =`);
         expect(typesContent).toContain(`export const ${model}Update =`);
-        expect(typesContent).toContain(`export interface ${model}Table`);
+        expect(kyselyContent).toContain(`export interface ${model}Table`);
       }
     });
   });
@@ -295,16 +296,20 @@ describe('Multi-Domain Generation', () => {
 
       for (const model of ['User', 'Product']) {
         const domainTypesContent = model === 'User' ? userTypesContent : productTypesContent;
+        const domainKyselyContent = fs.readFileSync(
+          path.join(testOutputDir, `${model.toLowerCase()}/src/generated/kysely.ts`),
+          'utf-8'
+        );
         const otherModel = model === 'User' ? 'Product' : 'User';
 
         expect(domainTypesContent).toContain(`export const ${model} =`);
         expect(domainTypesContent).toContain(`export const ${model}Insert =`);
         expect(domainTypesContent).toContain(`export const ${model}Update =`);
-        expect(domainTypesContent).toContain(`export interface ${model}Table`);
+        expect(domainKyselyContent).toContain(`export interface ${model}Table`);
         expect(domainTypesContent).not.toContain(`export const ${otherModel} =`);
         expect(domainTypesContent).not.toContain(`export const ${otherModel}Insert =`);
         expect(domainTypesContent).not.toContain(`export const ${otherModel}Update =`);
-        expect(domainTypesContent).not.toContain(`export interface ${otherModel}Table`);
+        expect(domainKyselyContent).not.toContain(`export interface ${otherModel}Table`);
       }
     });
     it('compiles enum-free domain barrels with cross-domain foreign keys', async () => {
