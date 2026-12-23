@@ -25,7 +25,7 @@ The CLI will create a new file in `.changeset/` with your changes.
 
 1. **You add changesets** for your PRs
 2. **CI creates a "Version Packages" PR** automatically when changesets are detected
-3. **You merge the "Version Packages" PR** when ready to release
+3. **You merge the "Version Packages" PR** when ready to release, as described in [Releasing](../README.md#releasing)
 4. **CI automatically**:
    - Publishes to npm using Bun
    - Creates a git tag (e.g., `v1.15.0`)

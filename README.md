@@ -237,7 +237,21 @@ git add .changeset/ && git commit -m "docs: changeset"
 git push
 ```
 
-CI opens a Version Packages PR. Merging it runs `prepublishOnly`, packs once, and publishes the checked tarball with npm trusted publishing and provenance. CI compares the published version and integrity with that tarball before creating the git tag and GitHub release. Stable releases use `latest`; Changesets pre mode uses its configured tag.
+GitHub Actions opens a Version Packages PR on GitHub. Merge it on Tangled, [not on GitHub](CONTRIBUTING.md#where-this-repository-lives):
+
+```bash
+git switch main && git pull
+git pull --no-rebase --no-ff --no-edit https://github.com/samuelho-dev/prisma-effect-kysely.git changeset-release/main
+git push
+```
+
+When the release is out, bring its tag back:
+
+```bash
+git fetch https://github.com/samuelho-dev/prisma-effect-kysely.git --tags && git push --tags
+```
+
+The merge reaches GitHub within 5 minutes. There it runs `prepublishOnly`, packs once, and publishes the checked tarball with npm trusted publishing and provenance. CI compares the published version and integrity with that tarball before creating the git tag and GitHub release. Stable releases use `latest`; Changesets pre mode uses its configured tag.
 
 Configure npm's trusted publisher for this repository and `.github/workflows/release.yml` (and the environment, if one is configured). The workflow requires no npm token. A publish that succeeds but fails the registry verification needs manual investigation before retrying or creating its tag.
 

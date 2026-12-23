@@ -166,6 +166,7 @@ Never infer UUIDs from names. External identifiers ending in `_id` are often tex
 
 ## Working in this repo
 
+- The source lives on Tangled, and GitHub is a copy. Read [where this repository lives](CONTRIBUTING.md#where-this-repository-lives) before you push, merge or release.
 - Run `bun run test` before changes; record pre-existing failures.
 - Rebuild before invoking the package CLI against a Prisma 8 contract artifact.
 - Main fixture: `src/__tests__/fixtures/test.prisma`.
