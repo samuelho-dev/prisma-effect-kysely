@@ -21,13 +21,6 @@
       "groupName": null
     },
     {
-      "description": "Auto-merge patch updates after CI passes",
-      "matchUpdateTypes": ["patch"],
-      "automerge": true,
-      "automergeType": "pr",
-      "automergeStrategy": "squash"
-    },
-    {
       "description": "Group TypeScript and ESLint together",
       "matchPackagePatterns": [
         "^@typescript-eslint/",

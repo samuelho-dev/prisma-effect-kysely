@@ -37,6 +37,16 @@ Thank you for your interest in contributing! This document provides guidelines a
 
 That's it! You're ready to contribute.
 
+## Where this repository lives
+
+The source lives on [Tangled](https://tangled.org/samuelho.tngl.sh/prisma-effect-kysely). [GitHub](https://github.com/samuelho-dev/prisma-effect-kysely) has a copy, updated every 5 minutes, and publishes to npm. Issues and pull requests are welcome on both.
+
+For maintainers:
+
+- Push branches to Tangled. The tests run there on every push, and not on GitHub.
+- Merge on Tangled with a merge commit, never with GitHub's merge button. A merge on GitHub stops the copy of `main`, and after a squash the pull request on GitHub stays open.
+- Do not push the branch `changeset-release/main` to Tangled. GitHub's release workflow rewrites it. To release, follow [Releasing](README.md#releasing).
+
 ## 📋 Development Workflow
 
 ### Branch Strategy

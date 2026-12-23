@@ -1,0 +1,10 @@
+when:
+  - event: [push]
+    branch: ['**'] # "*" does not match names with a slash
+engine: tack
+tack:
+  tekton:
+    pipeline: github-workflow
+    params:
+      repository: samuelho-dev/prisma-effect-kysely
+      workflow: ci.yml # in .github/workflows

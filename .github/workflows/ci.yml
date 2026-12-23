@@ -1,3 +1,4 @@
+# Runs on Tangled, through .tangled/workflows/ci.yml. Disabled on GitHub.
 name: CI
 
 on:
